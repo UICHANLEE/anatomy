@@ -20,6 +20,8 @@ const muscles: Muscle[] = [
   { id: "calf", ko: "비복근", en: "Gastrocnemius", group: "하퇴삼두근", role: "발목 안정 · 지면 밀기", base: 36, force: 720, tone: "#7bd6ff" },
 ];
 
+const anatomyViewerUrl = "https://www.zygotebody.com/";
+
 function activationAt(muscle: Muscle, phase: number, load: number, lean: number, depth: number) {
   const squat = Math.sin(Math.PI * phase);
   const loadFactor = 0.72 + load / 180;
@@ -85,6 +87,35 @@ function BodyModel({ phase, depth, lean, load, selected, onSelect, rotation, ski
   );
 }
 
+function ActualAnatomyViewer({ phase, muscle, activation }: { phase: number; muscle: Muscle; activation: number }) {
+  return (
+    <div className="anatomy-live" aria-label="실제 3D 인체 해부학 뷰어">
+      <iframe
+        title="ZygoteBody 실제 3D 인체 해부학 뷰어"
+        src={anatomyViewerUrl}
+        allow="fullscreen; xr-spatial-tracking"
+        loading="lazy"
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+      <div className="anatomy-overlay">
+        <div>
+          <small>REAL ANATOMY VIEW</small>
+          <strong>{muscle.ko}</strong>
+          <span>{muscle.en}</span>
+        </div>
+        <b style={{ "--pulse": activation / 100 } as React.CSSProperties}>{activation}%</b>
+      </div>
+      <div className="anatomy-motion">
+        <span>스쿼트 타임라인</span>
+        <i style={{ left: `${phase * 100}%` }} />
+      </div>
+      <a className="anatomy-fallback" href={anatomyViewerUrl} target="_blank" rel="noreferrer">
+        뷰어가 표시되지 않으면 새 창에서 열기
+      </a>
+    </div>
+  );
+}
+
 export default function Home() {
   const [playing, setPlaying] = useState(true);
   const [phase, setPhase] = useState(0.48);
@@ -97,6 +128,7 @@ export default function Home() {
   const [skin, setSkin] = useState(false);
   const [skeleton, setSkeleton] = useState(true);
   const [compare, setCompare] = useState(false);
+  const [viewMode, setViewMode] = useState<"real" | "sim">("real");
   const drag = useRef<{ x: number; r: number } | null>(null);
 
   useEffect(() => {
@@ -135,11 +167,11 @@ export default function Home() {
         <p className="calc-note">OpenSim lower_body_1.0 · 정적 최적화</p>
       </aside>
 
-      <section className="viewer panel" onPointerDown={(e) => { drag.current = { x: e.clientX, r: rotation }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (drag.current) setRotation(drag.current.r + (e.clientX - drag.current.x) * .35); }} onPointerUp={() => drag.current = null}>
-        <div className="viewer-head"><div><span className="live-dot"/> FRAME {String(Math.round(phase * 120)).padStart(3,"0")} / 120</div><div className="view-actions"><button className={skeleton ? "on" : ""} onClick={() => setSkeleton(!skeleton)}>골격</button><button className={!skin ? "on" : ""} onClick={() => setSkin(!skin)}>근육</button><button onClick={() => setRotation(-8)}>↺ 정면</button></div></div>
-        <BodyModel phase={phase} depth={depth} lean={lean} load={load} selected={selected} onSelect={setSelected} rotation={rotation} skin={skin} skeleton={skeleton}/>
+      <section className={`viewer panel ${viewMode === "real" ? "real-viewer" : ""}`} onPointerDown={(e) => { if (viewMode === "real") return; drag.current = { x: e.clientX, r: rotation }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (drag.current) setRotation(drag.current.r + (e.clientX - drag.current.x) * .35); }} onPointerUp={() => drag.current = null}>
+        <div className="viewer-head"><div><span className="live-dot"/> FRAME {String(Math.round(phase * 120)).padStart(3,"0")} / 120</div><div className="view-actions"><button className={viewMode === "real" ? "on" : ""} onClick={() => setViewMode("real")}>실제 해부학</button><button className={viewMode === "sim" ? "on" : ""} onClick={() => setViewMode("sim")}>부하 시뮬레이션</button><button className={skeleton ? "on" : ""} onClick={() => setSkeleton(!skeleton)}>골격</button><button className={!skin ? "on" : ""} onClick={() => setSkin(!skin)}>근육</button><button onClick={() => setRotation(-8)}>↺ 정면</button></div></div>
+        {viewMode === "real" ? <ActualAnatomyViewer phase={phase} muscle={muscle} activation={activation} /> : <BodyModel phase={phase} depth={depth} lean={lean} load={load} selected={selected} onSelect={setSelected} rotation={rotation} skin={skin} skeleton={skeleton}/>}
         <div className="heat-legend"><span>근육 요구량</span><div className="heat-bar"/><small>낮음</small><small>높음</small></div>
-        <div className="viewer-hint">드래그하여 회전 · 근육을 클릭하여 분석</div>
+        <div className="viewer-hint">{viewMode === "real" ? "실제 해부학 레이어를 회전·확대·검색" : "드래그하여 회전 · 근육을 클릭하여 분석"}</div>
       </section>
 
       <aside className="insights panel">
