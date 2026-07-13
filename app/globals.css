@@ -120,7 +120,7 @@ h1 {
 
 .layer-toggles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   margin-top: 18px;
 }
@@ -140,6 +140,93 @@ h1 {
   background: rgba(240, 210, 132, 0.08);
 }
 
+.search-box {
+  display: grid;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.search-box span {
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.search-box input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #0c0f11;
+  color: var(--text);
+  padding: 11px 12px;
+  outline: none;
+}
+
+.search-box input:focus {
+  border-color: var(--accent);
+}
+
+.depth-control {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.depth-control button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--line);
+  background: #0c0f11;
+  color: var(--muted);
+  padding: 9px 10px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 12px;
+}
+
+.depth-control button.active {
+  border-color: rgba(240, 210, 132, 0.5);
+  color: var(--text);
+  background: rgba(240, 210, 132, 0.06);
+}
+
+.depth-control i {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+}
+
+.system-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.system-list button {
+  min-height: 50px;
+  border: 1px solid var(--line);
+  background: rgba(17, 20, 22, 0.88);
+  color: #c9cdca;
+  padding: 9px;
+  text-align: left;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.system-list button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(240, 210, 132, 0.08);
+}
+
+.system-list small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.25;
+}
+
 .part-list {
   display: grid;
   gap: 6px;
@@ -150,7 +237,7 @@ h1 {
   width: 100%;
   min-height: 58px;
   display: grid;
-  grid-template-columns: 10px 1fr auto;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   border: 1px solid transparent;
@@ -179,6 +266,10 @@ h1 {
 .part-list span {
   display: block;
   font-size: 14px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .part-list small {
@@ -351,6 +442,10 @@ dd {
 
   .viewer {
     min-height: 760px;
+  }
+
+  .system-list {
+    grid-template-columns: 1fr;
   }
 }
 

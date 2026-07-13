@@ -1,117 +1,57 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import bodyparts3dIndex from "./bodyparts3d-index.json";
 
-type AnatomyLayer = "muscle" | "ligament" | "bone";
+type AnatomyLayer = "surface" | "muscle" | "skeleton" | "organ" | "vessel";
 
 type AnatomyPart = {
   id: string;
-  nameKo: string;
-  nameEn: string;
+  name: string;
+  representationId: string;
+  parentId?: string;
+  systemId: string;
+  system: string;
   layer: AnatomyLayer;
-  region: string;
-  description: string;
+  layerLabel: string;
+  layerDepth: number;
+  treeDepth: number;
   color: string;
   files: string[];
 };
 
+type AnatomyAtlas = {
+  source: string;
+  assetCount: number;
+  partCount: number;
+  systems: { id: string; label: string; name: string }[];
+  layers: { id: AnatomyLayer; label: string; depth: number; color: string }[];
+  parts: AnatomyPart[];
+};
+
+const atlas = bodyparts3dIndex as AnatomyAtlas;
 const modelBase = "/models/bodyparts3d";
+const allParts = atlas.parts.filter((part) => part.files.length > 0);
+const initialPartId = allParts.find((part) => part.name === "heart")?.id || allParts[0].id;
+const initialSystemId = atlas.systems.find((system) => system.name === "musculoskeletal system")?.id || atlas.systems[0].id;
+const maxRenderedFiles = 220;
 
-const anatomyParts: AnatomyPart[] = [
-  {
-    id: "pectoralis-major",
-    nameKo: "대흉근",
-    nameEn: "Pectoralis major",
-    layer: "muscle",
-    region: "가슴",
-    description: "가슴 앞쪽의 큰 근육입니다. 팔을 몸 앞으로 모으고 안쪽으로 돌리는 동작에 관여합니다.",
-    color: "#d85048",
-    files: ["FJ1447.obj", "FJ1447M.obj", "FJ1464.obj", "FJ1464M.obj", "FJ1446.obj", "FJ1446M.obj"],
-  },
-  {
-    id: "deltoid",
-    nameKo: "삼각근",
-    nameEn: "Deltoid",
-    layer: "muscle",
-    region: "어깨",
-    description: "어깨를 덮는 근육입니다. 팔을 들어 올리고 앞, 옆, 뒤로 움직이는 데 중요한 역할을 합니다.",
-    color: "#ef6a50",
-    files: ["FJ1468.obj", "FJ1468M.obj", "FJ1467.obj", "FJ1467M.obj", "FJ1513.obj", "FJ1513M.obj"],
-  },
-  {
-    id: "biceps-brachii",
-    nameKo: "상완이두근",
-    nameEn: "Biceps brachii",
-    layer: "muscle",
-    region: "상완 전면",
-    description: "위팔 앞쪽 근육입니다. 팔꿈치를 굽히고 아래팔을 바깥쪽으로 돌리는 데 관여합니다.",
-    color: "#f08a5d",
-    files: ["FJ1512.obj", "FJ1512M.obj", "FJ1478.obj", "FJ1478M.obj"],
-  },
-  {
-    id: "quadriceps",
-    nameKo: "대퇴사두근",
-    nameEn: "Quadriceps femoris",
-    layer: "muscle",
-    region: "허벅지 전면",
-    description: "허벅지 앞쪽의 큰 근육군입니다. 무릎을 펴는 동작과 서기, 걷기, 계단 오르기에 중요합니다.",
-    color: "#e45a4f",
-    files: ["FJ1442.obj", "FJ1442M.obj", "FJ1443.obj", "FJ1443M.obj", "FJ1441.obj", "FJ1441M.obj"],
-  },
-  {
-    id: "gastrocnemius",
-    nameKo: "비복근",
-    nameEn: "Gastrocnemius",
-    layer: "muscle",
-    region: "종아리 후면",
-    description: "종아리 뒤쪽의 표층 근육입니다. 발끝으로 밀어내는 동작과 걷기, 달리기에 관여합니다.",
-    color: "#c94468",
-    files: ["FJ1397.obj", "FJ1397M.obj", "FJ1394.obj", "FJ1394M.obj"],
-  },
-  {
-    id: "calcaneal-tendon",
-    nameKo: "종골건 / 아킬레스건",
-    nameEn: "Calcaneal tendon",
-    layer: "ligament",
-    region: "발목 후면",
-    description: "종아리 근육과 발뒤꿈치뼈를 연결하는 강한 힘줄입니다. 보행과 점프에서 힘을 전달합니다.",
-    color: "#ead8a0",
-    files: ["FJ1405.obj", "FJ1405M.obj"],
-  },
-  {
-    id: "long-plantar-ligament",
-    nameKo: "장족저인대",
-    nameEn: "Long plantar ligament",
-    layer: "ligament",
-    region: "발바닥",
-    description: "발바닥 깊은 곳에서 발의 아치를 지지하는 인대입니다. 체중 부하 시 발 구조 안정에 관여합니다.",
-    color: "#f0dca6",
-    files: ["FJ1424.obj", "FJ1424M.obj"],
-  },
-  {
-    id: "femur",
-    nameKo: "대퇴골",
-    nameEn: "Femur",
-    layer: "bone",
-    region: "허벅지",
-    description: "인체에서 가장 긴 뼈입니다. 엉덩관절과 무릎관절을 연결하고 체중을 지탱합니다.",
-    color: "#d7d2c0",
-    files: ["FJ3365.obj", "FJ3259.obj"],
-  },
-];
+function describePart(part: AnatomyPart) {
+  return `${part.name}는 BodyParts3D PART-OF 트리의 ${part.system} 계층에 포함된 ${part.layerLabel} 구조입니다. 선택하면 연결된 OBJ polygon mesh를 실제 위치에 렌더링합니다.`;
+}
 
-function layerLabel(layer: AnatomyLayer) {
-  if (layer === "muscle") return "근육";
-  if (layer === "ligament") return "인대/힘줄";
-  return "골격";
+function compactName(name: string) {
+  return name.replace(/^right /, "R ").replace(/^left /, "L ");
 }
 
 function AnatomyRenderer({
+  parts,
   selectedId,
   visibleLayers,
   zoom,
   onSelect,
 }: {
+  parts: AnatomyPart[];
   selectedId: string;
   visibleLayers: Record<AnatomyLayer, boolean>;
   zoom: number;
@@ -164,10 +104,10 @@ function AnatomyRenderer({
             color: part.color,
             emissive: part.color,
             emissiveIntensity: 0.08,
-            roughness: part.layer === "bone" ? 0.62 : 0.48,
+            roughness: part.layer === "skeleton" ? 0.62 : 0.48,
             metalness: 0.02,
-            transparent: part.layer !== "bone",
-            opacity: part.layer === "bone" ? 0.92 : 0.88,
+            transparent: true,
+            opacity: part.layer === "skeleton" ? 0.82 : 0.74,
           });
           materials.set(part.id, material);
         }
@@ -176,7 +116,8 @@ function AnatomyRenderer({
 
       async function loadPart(part: AnatomyPart) {
         const material = materialFor(part);
-        await Promise.all(part.files.map(async (file) => {
+        for (const file of part.files) {
+          if (disposed) return;
           const object = await loader.loadAsync(`${modelBase}/${file}`);
           object.traverse((child) => {
             const mesh = child as InstanceType<typeof THREE.Mesh>;
@@ -190,10 +131,12 @@ function AnatomyRenderer({
           object.rotation.x = -Math.PI / 2;
           object.scale.setScalar(0.012);
           modelRoot.add(object);
-        }));
+        }
       }
 
-      await Promise.all(anatomyParts.map(loadPart));
+      for (const part of parts) {
+        await loadPart(part);
+      }
       if (disposed) return;
 
       let modelRadius = 3;
@@ -211,6 +154,7 @@ function AnatomyRenderer({
       const pointer = new THREE.Vector2();
       let rotationY = -0.08;
       let dragging = false;
+      let moved = false;
       let lastX = 0;
 
       function fitCamera() {
@@ -239,19 +183,22 @@ function AnatomyRenderer({
 
       function onPointerDown(event: PointerEvent) {
         dragging = true;
+        moved = false;
         lastX = event.clientX;
         renderer.domElement.setPointerCapture(event.pointerId);
       }
 
       function onPointerMove(event: PointerEvent) {
         if (!dragging) return;
-        rotationY += (event.clientX - lastX) * 0.008;
+        const delta = event.clientX - lastX;
+        if (Math.abs(delta) > 2) moved = true;
+        rotationY += delta * 0.008;
         lastX = event.clientX;
       }
 
       function onPointerUp(event: PointerEvent) {
         dragging = false;
-        selectFromPointer(event);
+        if (!moved) selectFromPointer(event);
       }
 
       renderer.domElement.addEventListener("pointerdown", onPointerDown);
@@ -268,13 +215,13 @@ function AnatomyRenderer({
         const { selectedId, visibleLayers, zoom } = stateRef.current;
         modelRoot.rotation.y = rotationY;
 
-        anatomyParts.forEach((part) => {
+        parts.forEach((part) => {
           const visible = visibleLayers[part.layer];
           const partMeshes = meshes.get(part.id) || [];
           const material = materials.get(part.id);
           if (material) {
-            material.emissiveIntensity = visible && part.id === selectedId ? 0.78 : 0.08;
-            material.opacity = part.id === selectedId ? 1 : part.layer === "bone" ? 0.78 : 0.72;
+            material.emissiveIntensity = visible && part.id === selectedId ? 0.82 : 0.08;
+            material.opacity = part.id === selectedId ? 1 : part.layer === "skeleton" ? 0.68 : 0.58;
           }
           partMeshes.forEach((mesh) => {
             mesh.visible = visible;
@@ -312,21 +259,60 @@ function AnatomyRenderer({
       disposed = true;
       cleanup();
     };
-  }, []);
+  }, [parts]);
 
-  return <div ref={mountRef} className="anatomy-canvas" aria-label="BodyParts3D 실제 인체 해부 모델" />;
+  return <div ref={mountRef} className="anatomy-canvas" aria-label="BodyParts3D 전체 인체 해부 모델" />;
 }
 
 export default function Home() {
-  const [selectedId, setSelectedId] = useState("pectoralis-major");
+  const [selectedId, setSelectedId] = useState(initialPartId);
+  const [activeSystemId, setActiveSystemId] = useState(initialSystemId);
+  const [depth, setDepth] = useState(3);
+  const [query, setQuery] = useState("");
   const [zoom, setZoom] = useState(1);
   const [visibleLayers, setVisibleLayers] = useState<Record<AnatomyLayer, boolean>>({
+    surface: true,
     muscle: true,
-    ligament: true,
-    bone: true,
+    skeleton: true,
+    organ: true,
+    vessel: true,
   });
 
-  const selected = anatomyParts.find((part) => part.id === selectedId) || anatomyParts[0];
+  const selected = allParts.find((part) => part.id === selectedId) || allParts[0];
+  const selectedSystem = atlas.systems.find((system) => system.id === activeSystemId);
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const catalogParts = useMemo(() => {
+    return allParts
+      .filter((part) => activeSystemId === "all" || part.systemId === activeSystemId)
+      .filter((part) => !normalizedQuery || `${part.name} ${part.system} ${part.layerLabel}`.toLowerCase().includes(normalizedQuery))
+      .sort((a, b) => a.treeDepth - b.treeDepth || a.name.localeCompare(b.name))
+      .slice(0, 180);
+  }, [activeSystemId, normalizedQuery]);
+
+  const renderParts = useMemo(() => {
+    const candidates = allParts
+      .filter((part) => part.layerDepth <= depth)
+      .filter((part) => activeSystemId === "all" || part.systemId === activeSystemId)
+      .sort((a, b) => a.treeDepth - b.treeDepth || a.files.length - b.files.length);
+
+    const chosen = new Map<string, AnatomyPart>();
+    let fileBudget = maxRenderedFiles;
+
+    function addPart(part: AnatomyPart) {
+      if (chosen.has(part.id) || fileBudget <= 0) return;
+      const files = part.files.slice(0, Math.max(1, Math.min(part.files.length, fileBudget)));
+      if (files.length === 0) return;
+      chosen.set(part.id, { ...part, files });
+      fileBudget -= files.length;
+    }
+
+    addPart(selected);
+    for (const part of candidates) addPart(part);
+    return Array.from(chosen.values());
+  }, [activeSystemId, depth, selected]);
+
+  const renderedFileCount = renderParts.reduce((sum, part) => sum + part.files.length, 0);
 
   function toggleLayer(layer: AnatomyLayer) {
     setVisibleLayers((current) => ({ ...current, [layer]: !current[layer] }));
@@ -342,32 +328,59 @@ export default function Home() {
         <div className="brand">
           <span className="brand-mark">A</span>
           <div>
-            <strong>ANATOMY MODEL</strong>
-            <small>BodyParts3D 실제 OBJ</small>
+            <strong>FULL ANATOMY ATLAS</strong>
+            <small>{atlas.partCount.toLocaleString()} parts · {atlas.assetCount.toLocaleString()} OBJ</small>
           </div>
         </div>
 
         <section className="panel">
-          <h1>실제 인체 해부 모델</h1>
-          <p>BodyParts3D의 공개 polygon 데이터를 로드합니다. 근육과 인대/힘줄을 클릭하면 이름과 설명을 확인할 수 있습니다.</p>
-          <div className="layer-toggles" aria-label="해부 레이어">
-            {(["muscle", "ligament", "bone"] as AnatomyLayer[]).map((layer) => (
-              <button key={layer} className={visibleLayers[layer] ? "active" : ""} onClick={() => toggleLayer(layer)}>
-                {layerLabel(layer)}
+          <h1>전체 인체 해부 모델</h1>
+          <p>BodyParts3D PART-OF 트리 전체를 반영했습니다. 해부 시스템과 깊이 단계를 바꾸면 겹겹이 쌓인 구조를 단계별로 확인할 수 있습니다.</p>
+
+          <label className="search-box">
+            <span>부위 검색</span>
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="heart, femur, pectoralis..." />
+          </label>
+
+          <div className="depth-control" aria-label="해부 깊이 단계">
+            {atlas.layers.map((layer) => (
+              <button key={layer.id} className={depth >= layer.depth ? "active" : ""} onClick={() => setDepth(layer.depth)}>
+                <i style={{ background: layer.color }} />
+                {layer.depth}. {layer.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="layer-toggles" aria-label="레이어 표시">
+            {atlas.layers.map((layer) => (
+              <button key={layer.id} className={visibleLayers[layer.id] ? "active" : ""} onClick={() => toggleLayer(layer.id)}>
+                {layer.label}
               </button>
             ))}
           </div>
         </section>
 
+        <section className="system-list" aria-label="해부 시스템">
+          <button className={activeSystemId === "all" ? "active" : ""} onClick={() => setActiveSystemId("all")}>
+            전체 시스템
+          </button>
+          {atlas.systems.map((system) => (
+            <button key={system.id} className={system.id === activeSystemId ? "active" : ""} onClick={() => setActiveSystemId(system.id)}>
+              {system.label}
+              <small>{system.name}</small>
+            </button>
+          ))}
+        </section>
+
         <section className="part-list" aria-label="해부 부위 목록">
-          {anatomyParts.map((part) => (
+          {catalogParts.map((part) => (
             <button key={part.id} className={part.id === selectedId ? "selected" : ""} onClick={() => setSelectedId(part.id)}>
               <i style={{ background: part.color }} />
               <span>
-                {part.nameKo}
-                <small>{part.nameEn}</small>
+                {compactName(part.name)}
+                <small>{part.system} · {part.files.length} OBJ</small>
               </span>
-              <em>{layerLabel(part.layer)}</em>
+              <em>{part.layerLabel}</em>
             </button>
           ))}
         </section>
@@ -375,9 +388,9 @@ export default function Home() {
 
       <section className="viewer">
         <div className="viewer-top">
-          <span>BODYParts3D ANATOMY</span>
+          <span>{selectedSystem ? selectedSystem.name.toUpperCase() : "ALL SYSTEMS"}</span>
           <div className="viewer-actions" aria-label="모델 크기 조정">
-            <b>드래그 회전 · 부위 클릭</b>
+            <b>{renderParts.length} parts · {renderedFileCount} OBJ 렌더링</b>
             <button type="button" onClick={() => adjustZoom(zoom - 0.12)} aria-label="모델 축소">
               −
             </button>
@@ -390,26 +403,39 @@ export default function Home() {
             </button>
           </div>
         </div>
-        <AnatomyRenderer selectedId={selectedId} visibleLayers={visibleLayers} zoom={zoom} onSelect={setSelectedId} />
+        <AnatomyRenderer
+          key={`${activeSystemId}-${depth}-${selectedId}`}
+          parts={renderParts}
+          selectedId={selectedId}
+          visibleLayers={visibleLayers}
+          zoom={zoom}
+          onSelect={setSelectedId}
+        />
       </section>
 
       <aside className="details">
         <div className="detail-card">
-          <span className="layer-badge">{layerLabel(selected.layer)}</span>
-          <h2>{selected.nameKo}</h2>
-          <p className="latin">{selected.nameEn}</p>
+          <span className="layer-badge">{selected.layerLabel}</span>
+          <h2>{compactName(selected.name)}</h2>
+          <p className="latin">{selected.id} · {selected.representationId}</p>
           <dl>
             <div>
-              <dt>부위</dt>
-              <dd>{selected.region}</dd>
+              <dt>시스템</dt>
+              <dd>{selected.system}</dd>
             </div>
             <div>
               <dt>설명</dt>
-              <dd>{selected.description}</dd>
+              <dd>{describePart(selected)}</dd>
+            </div>
+            <div>
+              <dt>렌더링 상태</dt>
+              <dd>
+                현재 단계 {depth}까지 표시하며, 성능 보호를 위해 한 번에 최대 {maxRenderedFiles}개 OBJ만 로드합니다. 선택 부위는 항상 우선 로드됩니다.
+              </dd>
             </div>
             <div>
               <dt>모델 출처</dt>
-              <dd>BodyParts3D polygon data, DBCLS. CC BY-SA 2.1 JP.</dd>
+              <dd>BodyParts3D 4.0 PART-OF Tree polygon data, DBCLS. CC BY-SA 2.1 JP.</dd>
             </div>
           </dl>
         </div>

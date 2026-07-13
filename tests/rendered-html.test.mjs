@@ -9,12 +9,15 @@ test("defines the anatomy viewer surface", async () => {
   assert.match(page, /AnatomyRenderer/);
   assert.match(page, /OBJLoader/);
   assert.match(page, /BodyParts3D/);
-  assert.match(page, /Pectoralis major/);
-  assert.match(page, /Calcaneal tendon/);
-  assert.match(page, /Long plantar ligament/);
-  assert.match(page, /layerLabel/);
+  assert.match(page, /bodyparts3d-index\.json/);
+  assert.match(page, /FULL ANATOMY ATLAS/);
+  assert.match(page, /maxRenderedFiles/);
+  assert.match(page, /layerDepth/);
   assert.match(page, /Raycaster/);
   assert.match(page, /adjustZoom/);
+  assert.match(css, /\.search-box/);
+  assert.match(css, /\.depth-control/);
+  assert.match(css, /\.system-list/);
   assert.match(css, /\.anatomy-app/);
   assert.match(css, /\.part-list/);
   assert.match(css, /\.detail-card/);
@@ -29,4 +32,6 @@ test("ships BodyParts3D OBJ anatomy assets", async () => {
   await access(new URL("../public/models/bodyparts3d/FJ1442.obj", import.meta.url));
   await access(new URL("../public/models/bodyparts3d/FJ1405.obj", import.meta.url));
   await access(new URL("../public/models/bodyparts3d/FJ3365.obj", import.meta.url));
+  await access(new URL("../public/models/bodyparts3d/FJ2810.obj", import.meta.url));
+  await access(new URL("../app/bodyparts3d-index.json", import.meta.url));
 });
