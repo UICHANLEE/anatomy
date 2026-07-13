@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+const metadataBase = process.env.VERCEL_URL
+  ? new URL(`https://${process.env.VERCEL_URL}`)
+  : new URL("http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase,
   title: "Anatomy Load Lab — 3D 근골격 부하 시뮬레이션",
   description: "움직임과 외부 하중에 따른 근육 활성도와 관절 모멘트를 3D로 탐색합니다.",
   openGraph: {
