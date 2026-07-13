@@ -20,8 +20,6 @@ const muscles: Muscle[] = [
   { id: "calf", ko: "비복근", en: "Gastrocnemius", group: "하퇴삼두근", role: "발목 안정 · 지면 밀기", base: 36, force: 720, tone: "#7bd6ff" },
 ];
 
-const anatomyViewerUrl = "https://www.zygotebody.com/";
-
 function activationAt(muscle: Muscle, phase: number, load: number, lean: number, depth: number) {
   const squat = Math.sin(Math.PI * phase);
   const loadFactor = 0.72 + load / 180;
@@ -87,31 +85,278 @@ function BodyModel({ phase, depth, lean, load, selected, onSelect, rotation, ski
   );
 }
 
-function ActualAnatomyViewer({ phase, muscle, activation }: { phase: number; muscle: Muscle; activation: number }) {
+function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: { phase: number; load: number; lean: number; depth: number; selected: string; onSelect: (id: string) => void }) {
+  const mountRef = useRef<HTMLDivElement>(null);
+  const stateRef = useRef({ phase, load, lean, depth, selected, onSelect });
+
+  useEffect(() => {
+    stateRef.current = { phase, load, lean, depth, selected, onSelect };
+  }, [phase, load, lean, depth, selected, onSelect]);
+
+  useEffect(() => {
+    let disposed = false;
+    let cleanup = () => {};
+
+    async function boot() {
+      const THREE = await import("three");
+      if (disposed || !mountRef.current) return;
+
+      const root = mountRef.current;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#050606");
+
+      const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+      camera.position.set(0, 2.4, 8.2);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      root.appendChild(renderer.domElement);
+
+      const hemi = new THREE.HemisphereLight("#f5fff2", "#14110f", 1.55);
+      const key = new THREE.DirectionalLight("#ffffff", 2.3);
+      key.position.set(3.5, 5, 5);
+      key.castShadow = true;
+      scene.add(hemi, key);
+
+      const grid = new THREE.GridHelper(8, 18, "#6a7341", "#1f2b28");
+      grid.position.y = -2.6;
+      scene.add(grid);
+
+      const body = new THREE.Group();
+      const pelvis = new THREE.Group();
+      body.add(pelvis);
+      scene.add(body);
+
+      const boneMaterial = new THREE.MeshStandardMaterial({ color: "#d9cfb7", roughness: 0.54, metalness: 0.02 });
+      const jointMaterial = new THREE.MeshStandardMaterial({ color: "#f0e8cf", roughness: 0.42 });
+      const muscleMaterials = new Map<string, InstanceType<typeof THREE.MeshStandardMaterial>>();
+      const muscleMeshes: Array<{ id: string; mesh: InstanceType<typeof THREE.Mesh>; baseScale: InstanceType<typeof THREE.Vector3> }> = [];
+      const pickables: InstanceType<typeof THREE.Object3D>[] = [];
+
+      function materialFor(muscle: Muscle) {
+        const material = new THREE.MeshStandardMaterial({
+          color: muscle.tone,
+          emissive: muscle.tone,
+          emissiveIntensity: 0.1,
+          roughness: 0.48,
+          metalness: 0.03,
+        });
+        muscleMaterials.set(muscle.id, material);
+        return material;
+      }
+
+      const materials = Object.fromEntries(muscles.map((m) => [m.id, materialFor(m)])) as Record<string, InstanceType<typeof THREE.MeshStandardMaterial>>;
+
+      function capsule(name: string, radius: number, length: number, material: InstanceType<typeof THREE.Material>) {
+        const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 12, 24), material);
+        mesh.name = name;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+
+      function ellipsoid(id: string, scale: [number, number, number], position: [number, number, number], rotation: [number, number, number], material: InstanceType<typeof THREE.MeshStandardMaterial>) {
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 18), material);
+        mesh.userData.muscleId = id;
+        mesh.scale.set(...scale);
+        mesh.position.set(...position);
+        mesh.rotation.set(...rotation);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        muscleMeshes.push({ id, mesh, baseScale: mesh.scale.clone() });
+        pickables.push(mesh);
+        return mesh;
+      }
+
+      const sacrum = capsule("pelvis", 0.18, 1.2, boneMaterial);
+      sacrum.rotation.z = Math.PI / 2;
+      sacrum.scale.set(1.15, 0.65, 0.55);
+      pelvis.add(sacrum);
+
+      const spine = capsule("lumbar-spine", 0.08, 1.25, boneMaterial);
+      spine.position.set(0, 1.02, 0);
+      pelvis.add(spine);
+
+      const ribCage = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 18), new THREE.MeshStandardMaterial({ color: "#b8c0b4", transparent: true, opacity: 0.18, roughness: 0.5 }));
+      ribCage.scale.set(0.72, 0.95, 0.38);
+      ribCage.position.set(0, 1.65, 0);
+      pelvis.add(ribCage);
+
+      const legs: Array<{ side: number; hip: InstanceType<typeof THREE.Group>; knee: InstanceType<typeof THREE.Group>; ankle: InstanceType<typeof THREE.Group> }> = [];
+      [-1, 1].forEach((side) => {
+        const hip = new THREE.Group();
+        hip.position.set(side * 0.42, -0.2, 0);
+        pelvis.add(hip);
+
+        const thigh = new THREE.Group();
+        thigh.position.set(0, -0.64, 0);
+        hip.add(thigh);
+
+        const femur = capsule("femur", 0.075, 1.1, boneMaterial);
+        femur.position.set(0, -0.55, 0);
+        thigh.add(femur);
+        thigh.add(ellipsoid("quad", [0.16, 0.62, 0.11], [side * 0.08, -0.52, 0.16], [0.12, 0, side * -0.05], materials.quad));
+        thigh.add(ellipsoid("ham", [0.12, 0.55, 0.1], [side * -0.08, -0.54, -0.15], [-0.08, 0, side * 0.05], materials.ham));
+
+        const glute = ellipsoid("glute", [0.26, 0.28, 0.18], [side * 0.34, -0.12, -0.26], [0.2, side * 0.18, side * 0.1], materials.glute);
+        pelvis.add(glute);
+
+        const knee = new THREE.Group();
+        knee.position.set(0, -1.16, 0);
+        thigh.add(knee);
+
+        const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 12), jointMaterial);
+        knee.add(kneeJoint);
+
+        const shin = new THREE.Group();
+        shin.position.set(0, -0.6, 0);
+        knee.add(shin);
+
+        const tibia = capsule("tibia", 0.065, 1.04, boneMaterial);
+        tibia.position.set(0, -0.47, 0);
+        shin.add(tibia);
+        shin.add(ellipsoid("calf", [0.13, 0.42, 0.12], [side * -0.02, -0.44, -0.15], [-0.08, 0, side * 0.03], materials.calf));
+
+        const ankle = new THREE.Group();
+        ankle.position.set(0, -0.98, 0.05);
+        shin.add(ankle);
+
+        const foot = capsule("foot", 0.06, 0.48, boneMaterial);
+        foot.rotation.z = Math.PI / 2;
+        foot.rotation.y = side * 0.08;
+        foot.position.set(side * 0.11, -0.05, 0.24);
+        foot.scale.set(1, 0.78, 1);
+        ankle.add(foot);
+
+        legs.push({ side, hip, knee, ankle });
+      });
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let dragging = false;
+      let lastX = 0;
+      let rotationY = -0.2;
+
+      function resize() {
+        const { width, height } = root.getBoundingClientRect();
+        renderer.setSize(width, height, false);
+        camera.aspect = width / Math.max(1, height);
+        camera.updateProjectionMatrix();
+      }
+
+      function pick(event: PointerEvent) {
+        const bounds = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+        pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hit = raycaster.intersectObjects(pickables, false)[0]?.object;
+        if (hit?.userData.muscleId) stateRef.current.onSelect(hit.userData.muscleId);
+      }
+
+      function onPointerDown(event: PointerEvent) {
+        dragging = true;
+        lastX = event.clientX;
+        renderer.domElement.setPointerCapture(event.pointerId);
+      }
+
+      function onPointerMove(event: PointerEvent) {
+        if (!dragging) return;
+        rotationY += (event.clientX - lastX) * 0.008;
+        lastX = event.clientX;
+      }
+
+      function onPointerUp(event: PointerEvent) {
+        dragging = false;
+        pick(event);
+      }
+
+      renderer.domElement.addEventListener("pointerdown", onPointerDown);
+      renderer.domElement.addEventListener("pointermove", onPointerMove);
+      renderer.domElement.addEventListener("pointerup", onPointerUp);
+      window.addEventListener("resize", resize);
+      resize();
+
+      let frame = 0;
+      function animate() {
+        const { phase, load, lean, depth, selected } = stateRef.current;
+        const bend = Math.sin(Math.PI * phase) * (depth / 100);
+        const hipAngle = bend * 0.92 + lean * 0.006;
+        const kneeAngle = bend * -1.28;
+        const ankleAngle = bend * 0.42;
+
+        pelvis.rotation.x = -hipAngle * 0.28;
+        pelvis.position.y = -bend * 0.52;
+        body.rotation.y = rotationY;
+
+        legs.forEach(({ hip, knee, ankle }) => {
+          hip.rotation.x = hipAngle;
+          knee.rotation.x = kneeAngle;
+          ankle.rotation.x = ankleAngle;
+        });
+
+        muscleMeshes.forEach(({ id, mesh, baseScale }) => {
+          const muscle = muscles.find((item) => item.id === id) || muscles[0];
+          const activation = activationAt(muscle, phase, load, lean, depth) / 100;
+          const selectedBoost = id === selected ? 0.13 : 0;
+          mesh.scale.set(
+            baseScale.x * (1 + activation * 0.1 + selectedBoost),
+            baseScale.y * (1 + activation * 0.03),
+            baseScale.z * (1 + activation * 0.16 + selectedBoost),
+          );
+          const material = muscleMaterials.get(id);
+          if (material) {
+            material.emissiveIntensity = 0.08 + activation * 0.75 + (id === selected ? 0.45 : 0);
+            material.opacity = id === selected ? 1 : 0.78;
+            material.transparent = id !== selected;
+          }
+        });
+
+        renderer.render(scene, camera);
+        frame = requestAnimationFrame(animate);
+      }
+      animate();
+
+      cleanup = () => {
+        cancelAnimationFrame(frame);
+        window.removeEventListener("resize", resize);
+        renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+        renderer.domElement.removeEventListener("pointermove", onPointerMove);
+        renderer.domElement.removeEventListener("pointerup", onPointerUp);
+        renderer.dispose();
+        scene.traverse((object) => {
+          const mesh = object as InstanceType<typeof THREE.Mesh>;
+          mesh.geometry?.dispose?.();
+          const material = mesh.material;
+          if (Array.isArray(material)) material.forEach((item) => item.dispose());
+          else material?.dispose?.();
+        });
+        renderer.domElement.remove();
+      };
+    }
+
+    boot();
+    return () => {
+      disposed = true;
+      cleanup();
+    };
+  }, []);
+
   return (
-    <div className="anatomy-live" aria-label="실제 3D 인체 해부학 뷰어">
-      <iframe
-        title="ZygoteBody 실제 3D 인체 해부학 뷰어"
-        src={anatomyViewerUrl}
-        allow="fullscreen; xr-spatial-tracking"
-        loading="lazy"
-        referrerPolicy="strict-origin-when-cross-origin"
-      />
+    <div className="anatomy-live" aria-label="Three.js 기반 하지 근골격 렌더러">
+      <div ref={mountRef} className="anatomy-canvas" />
       <div className="anatomy-overlay">
         <div>
-          <small>REAL ANATOMY VIEW</small>
-          <strong>{muscle.ko}</strong>
-          <span>{muscle.en}</span>
+          <small>THREE.JS ANATOMY RENDER</small>
+          <strong>{muscles.find((item) => item.id === selected)?.ko}</strong>
+          <span>근육 mesh 클릭 · 드래그 회전</span>
         </div>
-        <b style={{ "--pulse": activation / 100 } as React.CSSProperties}>{activation}%</b>
+        <b>{Math.round(activationAt(muscles.find((item) => item.id === selected) || muscles[0], phase, load, lean, depth))}%</b>
       </div>
       <div className="anatomy-motion">
         <span>스쿼트 타임라인</span>
         <i style={{ left: `${phase * 100}%` }} />
       </div>
-      <a className="anatomy-fallback" href={anatomyViewerUrl} target="_blank" rel="noreferrer">
-        뷰어가 표시되지 않으면 새 창에서 열기
-      </a>
     </div>
   );
 }
@@ -169,7 +414,7 @@ export default function Home() {
 
       <section className={`viewer panel ${viewMode === "real" ? "real-viewer" : ""}`} onPointerDown={(e) => { if (viewMode === "real") return; drag.current = { x: e.clientX, r: rotation }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (drag.current) setRotation(drag.current.r + (e.clientX - drag.current.x) * .35); }} onPointerUp={() => drag.current = null}>
         <div className="viewer-head"><div><span className="live-dot"/> FRAME {String(Math.round(phase * 120)).padStart(3,"0")} / 120</div><div className="view-actions"><button className={viewMode === "real" ? "on" : ""} onClick={() => setViewMode("real")}>실제 해부학</button><button className={viewMode === "sim" ? "on" : ""} onClick={() => setViewMode("sim")}>부하 시뮬레이션</button><button className={skeleton ? "on" : ""} onClick={() => setSkeleton(!skeleton)}>골격</button><button className={!skin ? "on" : ""} onClick={() => setSkin(!skin)}>근육</button><button onClick={() => setRotation(-8)}>↺ 정면</button></div></div>
-        {viewMode === "real" ? <ActualAnatomyViewer phase={phase} muscle={muscle} activation={activation} /> : <BodyModel phase={phase} depth={depth} lean={lean} load={load} selected={selected} onSelect={setSelected} rotation={rotation} skin={skin} skeleton={skeleton}/>}
+        {viewMode === "real" ? <ActualAnatomyViewer phase={phase} load={load} lean={lean} depth={depth} selected={selected} onSelect={setSelected} /> : <BodyModel phase={phase} depth={depth} lean={lean} load={load} selected={selected} onSelect={setSelected} rotation={rotation} skin={skin} skeleton={skeleton}/>}
         <div className="heat-legend"><span>근육 요구량</span><div className="heat-bar"/><small>낮음</small><small>높음</small></div>
         <div className="viewer-hint">{viewMode === "real" ? "실제 해부학 레이어를 회전·확대·검색" : "드래그하여 회전 · 근육을 클릭하여 분석"}</div>
       </section>

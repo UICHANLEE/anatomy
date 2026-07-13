@@ -15,9 +15,12 @@ test("defines the Anatomy Load Lab interactive surface", async () => {
   assert.match(page, /TrendChart/);
   assert.match(page, /BodyModel/);
   assert.match(page, /ActualAnatomyViewer/);
-  assert.match(page, /zygotebody\.com/);
+  assert.match(page, /import\("three"\)/);
+  assert.match(page, /CapsuleGeometry/);
+  assert.match(page, /Raycaster/);
   assert.match(css, /\.stage/);
   assert.match(css, /\.anatomy-live/);
+  assert.match(css, /\.anatomy-canvas/);
   assert.match(css, /\.muscle/);
   assert.match(css, /\.trend-canvas/);
 });
