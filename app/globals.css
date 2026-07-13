@@ -367,6 +367,43 @@ h1 {
   display: block;
 }
 
+.load-overlay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: min(320px, calc(100% - 32px));
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(240, 210, 132, 0.36);
+  background: rgba(9, 11, 12, 0.86);
+  padding: 18px;
+  text-align: center;
+  backdrop-filter: blur(12px);
+}
+
+.load-overlay strong,
+.load-overlay span,
+.load-overlay small {
+  display: block;
+}
+
+.load-overlay strong {
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.load-overlay span {
+  margin-top: 8px;
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.load-overlay small {
+  margin-top: 8px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .detail-card {
   padding: 24px;
   background: var(--panel);

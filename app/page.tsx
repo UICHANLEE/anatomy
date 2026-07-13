@@ -32,9 +32,9 @@ type AnatomyAtlas = {
 const atlas = bodyparts3dIndex as AnatomyAtlas;
 const modelBase = "/models/bodyparts3d";
 const allParts = atlas.parts.filter((part) => part.files.length > 0);
-const initialPartId = allParts.find((part) => part.name === "heart")?.id || allParts[0].id;
+const initialPartId = allParts.find((part) => part.name === "right femur")?.id || allParts[0].id;
 const initialSystemId = atlas.systems.find((system) => system.name === "musculoskeletal system")?.id || atlas.systems[0].id;
-const maxRenderedFiles = 220;
+const maxRenderedFiles = 80;
 
 function describePart(part: AnatomyPart) {
   return `${part.name}는 BodyParts3D PART-OF 트리의 ${part.system} 계층에 포함된 ${part.layerLabel} 구조입니다. 선택하면 연결된 OBJ polygon mesh를 실제 위치에 렌더링합니다.`;
@@ -58,6 +58,7 @@ function AnatomyRenderer({
   onSelect: (id: string) => void;
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const [loadStatus, setLoadStatus] = useState({ loaded: 0, total: 0, failed: 0 });
   const stateRef = useRef({ selectedId, visibleLayers, zoom, onSelect });
 
   useEffect(() => {
@@ -96,6 +97,8 @@ function AnatomyRenderer({
       const pickables: InstanceType<typeof THREE.Mesh>[] = [];
       const meshes = new Map<string, InstanceType<typeof THREE.Mesh>[]>();
       const materials = new Map<string, InstanceType<typeof THREE.MeshStandardMaterial>>();
+      const totalFiles = parts.reduce((sum, part) => sum + part.files.length, 0);
+      setLoadStatus({ loaded: 0, total: totalFiles, failed: 0 });
 
       function materialFor(part: AnatomyPart) {
         let material = materials.get(part.id);
@@ -118,19 +121,24 @@ function AnatomyRenderer({
         const material = materialFor(part);
         for (const file of part.files) {
           if (disposed) return;
-          const object = await loader.loadAsync(`${modelBase}/${file}`);
-          object.traverse((child) => {
-            const mesh = child as InstanceType<typeof THREE.Mesh>;
-            if (!mesh.isMesh) return;
-            mesh.material = material;
-            mesh.userData.partId = part.id;
-            mesh.geometry.computeVertexNormals();
-            pickables.push(mesh);
-            meshes.set(part.id, [...(meshes.get(part.id) || []), mesh]);
-          });
-          object.rotation.x = -Math.PI / 2;
-          object.scale.setScalar(0.012);
-          modelRoot.add(object);
+          try {
+            const object = await loader.loadAsync(`${modelBase}/${file}`);
+            object.traverse((child) => {
+              const mesh = child as InstanceType<typeof THREE.Mesh>;
+              if (!mesh.isMesh) return;
+              mesh.material = material;
+              mesh.userData.partId = part.id;
+              mesh.geometry.computeVertexNormals();
+              pickables.push(mesh);
+              meshes.set(part.id, [...(meshes.get(part.id) || []), mesh]);
+            });
+            object.rotation.x = -Math.PI / 2;
+            object.scale.setScalar(0.012);
+            modelRoot.add(object);
+            setLoadStatus((current) => ({ ...current, loaded: current.loaded + 1 }));
+          } catch {
+            setLoadStatus((current) => ({ ...current, loaded: current.loaded + 1, failed: current.failed + 1 }));
+          }
         }
       }
 
@@ -261,7 +269,21 @@ function AnatomyRenderer({
     };
   }, [parts]);
 
-  return <div ref={mountRef} className="anatomy-canvas" aria-label="BodyParts3D 전체 인체 해부 모델" />;
+  const loading = loadStatus.total > 0 && loadStatus.loaded < loadStatus.total;
+
+  return (
+    <div ref={mountRef} className="anatomy-canvas" aria-label="BodyParts3D 전체 인체 해부 모델">
+      {loading && (
+        <div className="load-overlay">
+          <strong>해부 모델 로딩 중</strong>
+          <span>
+            {loadStatus.loaded} / {loadStatus.total} OBJ
+          </span>
+          <small>처음 열 때는 모델 파일을 브라우저가 내려받는 시간이 필요합니다.</small>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function Home() {
