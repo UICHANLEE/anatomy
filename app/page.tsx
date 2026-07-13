@@ -109,18 +109,20 @@ function layerLabel(layer: AnatomyLayer) {
 function AnatomyRenderer({
   selectedId,
   visibleLayers,
+  zoom,
   onSelect,
 }: {
   selectedId: string;
   visibleLayers: Record<AnatomyLayer, boolean>;
+  zoom: number;
   onSelect: (id: string) => void;
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({ selectedId, visibleLayers, onSelect });
+  const stateRef = useRef({ selectedId, visibleLayers, zoom, onSelect });
 
   useEffect(() => {
-    stateRef.current = { selectedId, visibleLayers, onSelect };
-  }, [selectedId, visibleLayers, onSelect]);
+    stateRef.current = { selectedId, visibleLayers, zoom, onSelect };
+  }, [selectedId, visibleLayers, zoom, onSelect]);
 
   useEffect(() => {
     let disposed = false;
@@ -136,7 +138,7 @@ function AnatomyRenderer({
       scene.background = new THREE.Color("#090b0c");
 
       const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-      camera.position.set(0, 1.3, 7.4);
+      camera.position.set(0, 0, 8);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
@@ -194,11 +196,16 @@ function AnatomyRenderer({
       await Promise.all(anatomyParts.map(loadPart));
       if (disposed) return;
 
+      let modelRadius = 3;
       const box = new THREE.Box3().setFromObject(modelRoot);
       const center = new THREE.Vector3();
       box.getCenter(center);
       modelRoot.position.sub(center);
       modelRoot.position.y -= 0.25;
+      const centeredBox = new THREE.Box3().setFromObject(modelRoot);
+      const sphere = new THREE.Sphere();
+      centeredBox.getBoundingSphere(sphere);
+      modelRadius = Math.max(sphere.radius, 1);
 
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
@@ -206,10 +213,18 @@ function AnatomyRenderer({
       let dragging = false;
       let lastX = 0;
 
-      function resize() {
+      function fitCamera() {
         const { width, height } = root.getBoundingClientRect();
+        if (width <= 0 || height <= 0) return;
         renderer.setSize(width, height, false);
         camera.aspect = width / Math.max(1, height);
+        const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+        const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
+        const verticalDistance = modelRadius / Math.sin(verticalFov / 2);
+        const horizontalDistance = modelRadius / Math.sin(horizontalFov / 2);
+        const distance = Math.max(verticalDistance, horizontalDistance) * 1.08 / stateRef.current.zoom;
+        camera.position.set(0, 0.05, distance);
+        camera.lookAt(0, 0, 0);
         camera.updateProjectionMatrix();
       }
 
@@ -242,12 +257,15 @@ function AnatomyRenderer({
       renderer.domElement.addEventListener("pointerdown", onPointerDown);
       renderer.domElement.addEventListener("pointermove", onPointerMove);
       renderer.domElement.addEventListener("pointerup", onPointerUp);
-      window.addEventListener("resize", resize);
-      resize();
+      window.addEventListener("resize", fitCamera);
+      const resizeObserver = new ResizeObserver(fitCamera);
+      resizeObserver.observe(root);
+      fitCamera();
 
       let frame = 0;
+      let lastZoom = stateRef.current.zoom;
       function render() {
-        const { selectedId, visibleLayers } = stateRef.current;
+        const { selectedId, visibleLayers, zoom } = stateRef.current;
         modelRoot.rotation.y = rotationY;
 
         anatomyParts.forEach((part) => {
@@ -263,6 +281,10 @@ function AnatomyRenderer({
           });
         });
 
+        if (lastZoom !== zoom) {
+          lastZoom = zoom;
+          fitCamera();
+        }
         renderer.render(scene, camera);
         frame = requestAnimationFrame(render);
       }
@@ -270,7 +292,8 @@ function AnatomyRenderer({
 
       cleanup = () => {
         cancelAnimationFrame(frame);
-        window.removeEventListener("resize", resize);
+        window.removeEventListener("resize", fitCamera);
+        resizeObserver.disconnect();
         renderer.domElement.removeEventListener("pointerdown", onPointerDown);
         renderer.domElement.removeEventListener("pointermove", onPointerMove);
         renderer.domElement.removeEventListener("pointerup", onPointerUp);
@@ -296,6 +319,7 @@ function AnatomyRenderer({
 
 export default function Home() {
   const [selectedId, setSelectedId] = useState("pectoralis-major");
+  const [zoom, setZoom] = useState(1);
   const [visibleLayers, setVisibleLayers] = useState<Record<AnatomyLayer, boolean>>({
     muscle: true,
     ligament: true,
@@ -306,6 +330,10 @@ export default function Home() {
 
   function toggleLayer(layer: AnatomyLayer) {
     setVisibleLayers((current) => ({ ...current, [layer]: !current[layer] }));
+  }
+
+  function adjustZoom(nextZoom: number) {
+    setZoom(Math.min(1.8, Math.max(0.55, Number(nextZoom.toFixed(2)))));
   }
 
   return (
@@ -348,9 +376,21 @@ export default function Home() {
       <section className="viewer">
         <div className="viewer-top">
           <span>BODYParts3D ANATOMY</span>
-          <b>드래그 회전 · 실제 OBJ 부위 클릭</b>
+          <div className="viewer-actions" aria-label="모델 크기 조정">
+            <b>드래그 회전 · 부위 클릭</b>
+            <button type="button" onClick={() => adjustZoom(zoom - 0.12)} aria-label="모델 축소">
+              −
+            </button>
+            <output aria-label="현재 모델 배율">{Math.round(zoom * 100)}%</output>
+            <button type="button" onClick={() => adjustZoom(zoom + 0.12)} aria-label="모델 확대">
+              ＋
+            </button>
+            <button type="button" onClick={() => adjustZoom(1)}>
+              맞춤
+            </button>
+          </div>
         </div>
-        <AnatomyRenderer selectedId={selectedId} visibleLayers={visibleLayers} onSelect={setSelectedId} />
+        <AnatomyRenderer selectedId={selectedId} visibleLayers={visibleLayers} zoom={zoom} onSelect={setSelectedId} />
       </section>
 
       <aside className="details">

@@ -30,9 +30,9 @@ button {
 }
 
 .anatomy-app {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
-  grid-template-columns: 320px minmax(420px, 1fr) 340px;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr) minmax(280px, 340px);
   background:
     radial-gradient(circle at 50% 30%, rgba(102, 42, 38, 0.22), transparent 38%),
     linear-gradient(135deg, #090b0c, #111416 60%, #080909);
@@ -40,9 +40,11 @@ button {
 
 .sidebar,
 .details {
-  min-height: 100vh;
+  min-height: 100dvh;
+  max-height: 100dvh;
   background: rgba(13, 16, 18, 0.94);
   border-color: var(--line);
+  overflow: auto;
 }
 
 .sidebar {
@@ -195,7 +197,8 @@ h1 {
 
 .viewer {
   position: relative;
-  min-height: 100vh;
+  min-width: 0;
+  min-height: 100dvh;
   overflow: hidden;
 }
 
@@ -218,6 +221,8 @@ h1 {
   top: 18px;
   z-index: 2;
   display: flex;
+  align-items: center;
+  gap: 12px;
   justify-content: space-between;
   color: #9ca3a6;
   font: 10px ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -229,9 +234,40 @@ h1 {
   font-weight: 500;
 }
 
+.viewer-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.viewer-actions button {
+  min-width: 32px;
+  min-height: 30px;
+  border: 1px solid rgba(240, 210, 132, 0.34);
+  background: rgba(9, 11, 12, 0.78);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.viewer-actions button:hover {
+  border-color: var(--accent);
+  background: rgba(240, 210, 132, 0.1);
+}
+
+.viewer-actions output {
+  min-width: 48px;
+  text-align: center;
+  color: #d5d8d6;
+  letter-spacing: 0;
+}
+
 .anatomy-canvas {
   position: absolute;
   inset: 0;
+  min-width: 0;
+  min-height: 0;
 }
 
 .anatomy-canvas canvas {
@@ -298,7 +334,12 @@ dd {
 
 @media (max-width: 1080px) {
   .anatomy-app {
-    grid-template-columns: 280px 1fr;
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  }
+
+  .sidebar,
+  .details {
+    max-height: none;
   }
 
   .details {
@@ -321,20 +362,23 @@ dd {
   .sidebar,
   .details {
     min-height: auto;
+    max-height: none;
     border: 0;
   }
 
   .viewer {
-    height: 620px;
-    min-height: 620px;
+    height: min(68dvh, 620px);
+    min-height: 460px;
   }
 
   .viewer-top {
     display: block;
+    left: 14px;
+    right: 14px;
   }
 
-  .viewer-top b {
-    display: block;
-    margin-top: 6px;
+  .viewer-actions {
+    justify-content: flex-start;
+    margin-top: 8px;
   }
 }

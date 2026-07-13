@@ -14,9 +14,11 @@ test("defines the anatomy viewer surface", async () => {
   assert.match(page, /Long plantar ligament/);
   assert.match(page, /layerLabel/);
   assert.match(page, /Raycaster/);
+  assert.match(page, /adjustZoom/);
   assert.match(css, /\.anatomy-app/);
   assert.match(css, /\.part-list/);
   assert.match(css, /\.detail-card/);
+  assert.match(css, /\.viewer-actions/);
 });
 
 test("ships the generated social card asset", async () => {
