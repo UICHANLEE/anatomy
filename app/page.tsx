@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { predictActivationWithOnnx, type ActivationRuntimeOutput } from "./activation-runtime";
 
 type Muscle = {
   id: string;
@@ -19,6 +20,22 @@ const muscles: Muscle[] = [
   { id: "ham", ko: "대퇴이두근", en: "Biceps femoris", group: "햄스트링", role: "엉덩관절 폄 · 무릎 안정", base: 43, force: 980, tone: "#d99bff" },
   { id: "calf", ko: "비복근", en: "Gastrocnemius", group: "하퇴삼두근", role: "발목 안정 · 지면 밀기", base: 36, force: 720, tone: "#7bd6ff" },
 ];
+
+const activationCache = new Map<string, number>();
+
+function quantizedActivationAt(muscle: Muscle, phase: number, load: number, lean: number, depth: number) {
+  const phaseBin = Math.round(phase * 120);
+  const loadBin = Math.round(load / 2);
+  const leanBin = Math.round(lean);
+  const depthBin = Math.round(depth);
+  const key = `${muscle.id}:${phaseBin}:${loadBin}:${leanBin}:${depthBin}`;
+  const cached = activationCache.get(key);
+  if (cached !== undefined) return cached;
+  const value = Math.round(activationAt(muscle, phaseBin / 120, loadBin * 2, leanBin, depthBin));
+  activationCache.set(key, value);
+  if (activationCache.size > 3000) activationCache.clear();
+  return value;
+}
 
 function activationAt(muscle: Muscle, phase: number, load: number, lean: number, depth: number) {
   const squat = Math.sin(Math.PI * phase);
@@ -85,13 +102,13 @@ function BodyModel({ phase, depth, lean, load, selected, onSelect, rotation, ski
   );
 }
 
-function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: { phase: number; load: number; lean: number; depth: number; selected: string; onSelect: (id: string) => void }) {
+function ActualAnatomyViewer({ phase, load, lean, depth, selected, activationOverride, onSelect }: { phase: number; load: number; lean: number; depth: number; selected: string; activationOverride: ActivationRuntimeOutput | null; onSelect: (id: string) => void }) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({ phase, load, lean, depth, selected, onSelect });
+  const stateRef = useRef({ phase, load, lean, depth, selected, activationOverride, onSelect });
 
   useEffect(() => {
-    stateRef.current = { phase, load, lean, depth, selected, onSelect };
-  }, [phase, load, lean, depth, selected, onSelect]);
+    stateRef.current = { phase, load, lean, depth, selected, activationOverride, onSelect };
+  }, [phase, load, lean, depth, selected, activationOverride, onSelect]);
 
   useEffect(() => {
     let disposed = false;
@@ -108,9 +125,20 @@ function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: {
       const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
       camera.position.set(0, 2.4, 8.2);
 
-      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.shadowMap.enabled = true;
+      const isLowPowerDevice =
+        (navigator.hardwareConcurrency || 8) <= 4 ||
+        ("deviceMemory" in navigator && Number(navigator.deviceMemory) <= 4);
+      const quality = isLowPowerDevice ? 0 : 1;
+      let targetPixelRatio = Math.min(window.devicePixelRatio || 1, isLowPowerDevice ? 1.15 : 1.75);
+      let averageFrameMs = 16.7;
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !isLowPowerDevice,
+        alpha: false,
+        powerPreference: "high-performance",
+      });
+      renderer.setPixelRatio(targetPixelRatio);
+      renderer.shadowMap.enabled = !isLowPowerDevice;
       root.appendChild(renderer.domElement);
 
       const hemi = new THREE.HemisphereLight("#f5fff2", "#14110f", 1.55);
@@ -133,6 +161,9 @@ function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: {
       const muscleMaterials = new Map<string, InstanceType<typeof THREE.MeshStandardMaterial>>();
       const muscleMeshes: Array<{ id: string; mesh: InstanceType<typeof THREE.Mesh>; baseScale: InstanceType<typeof THREE.Vector3> }> = [];
       const pickables: InstanceType<typeof THREE.Object3D>[] = [];
+      const capsuleGeometries = new Map<string, InstanceType<typeof THREE.CapsuleGeometry>>();
+      const ellipsoidGeometry = new THREE.SphereGeometry(1, quality ? 28 : 18, quality ? 16 : 10);
+      const jointGeometry = new THREE.SphereGeometry(0.105, quality ? 18 : 12, quality ? 12 : 8);
 
       function materialFor(muscle: Muscle) {
         const material = new THREE.MeshStandardMaterial({
@@ -149,7 +180,13 @@ function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: {
       const materials = Object.fromEntries(muscles.map((m) => [m.id, materialFor(m)])) as Record<string, InstanceType<typeof THREE.MeshStandardMaterial>>;
 
       function capsule(name: string, radius: number, length: number, material: InstanceType<typeof THREE.Material>) {
-        const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 12, 24), material);
+        const key = `${radius}:${length}`;
+        let geometry = capsuleGeometries.get(key);
+        if (!geometry) {
+          geometry = new THREE.CapsuleGeometry(radius, length, quality ? 10 : 6, quality ? 18 : 10);
+          capsuleGeometries.set(key, geometry);
+        }
+        const mesh = new THREE.Mesh(geometry, material);
         mesh.name = name;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
@@ -157,7 +194,7 @@ function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: {
       }
 
       function ellipsoid(id: string, scale: [number, number, number], position: [number, number, number], rotation: [number, number, number], material: InstanceType<typeof THREE.MeshStandardMaterial>) {
-        const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 18), material);
+        const mesh = new THREE.Mesh(ellipsoidGeometry, material);
         mesh.userData.muscleId = id;
         mesh.scale.set(...scale);
         mesh.position.set(...position);
@@ -178,7 +215,7 @@ function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: {
       spine.position.set(0, 1.02, 0);
       pelvis.add(spine);
 
-      const ribCage = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 18), new THREE.MeshStandardMaterial({ color: "#b8c0b4", transparent: true, opacity: 0.18, roughness: 0.5 }));
+      const ribCage = new THREE.Mesh(ellipsoidGeometry, new THREE.MeshStandardMaterial({ color: "#b8c0b4", transparent: true, opacity: 0.18, roughness: 0.5 }));
       ribCage.scale.set(0.72, 0.95, 0.38);
       ribCage.position.set(0, 1.65, 0);
       pelvis.add(ribCage);
@@ -206,7 +243,7 @@ function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: {
         knee.position.set(0, -1.16, 0);
         thigh.add(knee);
 
-        const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 12), jointMaterial);
+        const kneeJoint = new THREE.Mesh(jointGeometry, jointMaterial);
         knee.add(kneeJoint);
 
         const shin = new THREE.Group();
@@ -278,8 +315,18 @@ function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: {
       resize();
 
       let frame = 0;
+      let lastFrameTime = performance.now();
       function animate() {
-        const { phase, load, lean, depth, selected } = stateRef.current;
+        const now = performance.now();
+        averageFrameMs = averageFrameMs * 0.94 + (now - lastFrameTime) * 0.06;
+        lastFrameTime = now;
+        if (averageFrameMs > 24 && targetPixelRatio > 0.85) {
+          targetPixelRatio = Math.max(0.85, targetPixelRatio - 0.1);
+          renderer.setPixelRatio(targetPixelRatio);
+          resize();
+        }
+
+        const { phase, load, lean, depth, selected, activationOverride } = stateRef.current;
         const bend = Math.sin(Math.PI * phase) * (depth / 100);
         const hipAngle = bend * 0.92 + lean * 0.006;
         const kneeAngle = bend * -1.28;
@@ -297,7 +344,7 @@ function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: {
 
         muscleMeshes.forEach(({ id, mesh, baseScale }) => {
           const muscle = muscles.find((item) => item.id === id) || muscles[0];
-          const activation = activationAt(muscle, phase, load, lean, depth) / 100;
+          const activation = (activationOverride?.[id as keyof ActivationRuntimeOutput] ?? quantizedActivationAt(muscle, phase, load, lean, depth)) / 100;
           const selectedBoost = id === selected ? 0.13 : 0;
           mesh.scale.set(
             baseScale.x * (1 + activation * 0.1 + selectedBoost),
@@ -326,11 +373,16 @@ function ActualAnatomyViewer({ phase, load, lean, depth, selected, onSelect }: {
         renderer.dispose();
         scene.traverse((object) => {
           const mesh = object as InstanceType<typeof THREE.Mesh>;
-          mesh.geometry?.dispose?.();
+          if (mesh.geometry && mesh.geometry !== ellipsoidGeometry && mesh.geometry !== jointGeometry && ![...capsuleGeometries.values()].includes(mesh.geometry as InstanceType<typeof THREE.CapsuleGeometry>)) {
+            mesh.geometry.dispose();
+          }
           const material = mesh.material;
           if (Array.isArray(material)) material.forEach((item) => item.dispose());
           else material?.dispose?.();
         });
+        ellipsoidGeometry.dispose();
+        jointGeometry.dispose();
+        capsuleGeometries.forEach((geometry) => geometry.dispose());
         renderer.domElement.remove();
       };
     }
@@ -374,6 +426,7 @@ export default function Home() {
   const [skeleton, setSkeleton] = useState(true);
   const [compare, setCompare] = useState(false);
   const [viewMode, setViewMode] = useState<"real" | "sim">("real");
+  const [onnxActivation, setOnnxActivation] = useState<ActivationRuntimeOutput | null>(null);
   const drag = useRef<{ x: number; r: number } | null>(null);
 
   useEffect(() => {
@@ -384,12 +437,27 @@ export default function Home() {
   }, [playing, speed]);
 
   const muscle = muscles.find((m) => m.id === selected) || muscles[0];
-  const activation = Math.round(activationAt(muscle, phase, load, lean, depth));
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      predictActivationWithOnnx({ phase, load, lean, depth }).then((result) => {
+        if (!cancelled && result) setOnnxActivation(result);
+      });
+    }, 80);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [phase, load, lean, depth]);
+
+  const activationFor = (target: Muscle) => onnxActivation?.[target.id as keyof ActivationRuntimeOutput] ?? quantizedActivationAt(target, phase, load, lean, depth);
+  const activation = Math.round(activationFor(muscle));
   const force = Math.round(muscle.force * (activation / 78));
   const jointMoment = Math.round(82 + load * 0.9 + depth * 0.16 - lean * 0.35);
   const currentTime = (phase * (2.4 / speed)).toFixed(2);
   const phaseName = phase < .18 ? "준비" : phase < .48 ? "하강" : phase < .62 ? "최저점" : phase < .92 ? "상승" : "정렬";
-  const list = useMemo(() => [...muscles].sort((a, b) => activationAt(b, phase, load, lean, depth) - activationAt(a, phase, load, lean, depth)), [phase, load, lean, depth]);
+  const list = [...muscles].sort((a, b) => activationFor(b) - activationFor(a));
 
   return <main>
     <header className="topbar">
@@ -414,9 +482,9 @@ export default function Home() {
 
       <section className={`viewer panel ${viewMode === "real" ? "real-viewer" : ""}`} onPointerDown={(e) => { if (viewMode === "real") return; drag.current = { x: e.clientX, r: rotation }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (drag.current) setRotation(drag.current.r + (e.clientX - drag.current.x) * .35); }} onPointerUp={() => drag.current = null}>
         <div className="viewer-head"><div><span className="live-dot"/> FRAME {String(Math.round(phase * 120)).padStart(3,"0")} / 120</div><div className="view-actions"><button className={viewMode === "real" ? "on" : ""} onClick={() => setViewMode("real")}>실제 해부학</button><button className={viewMode === "sim" ? "on" : ""} onClick={() => setViewMode("sim")}>부하 시뮬레이션</button><button className={skeleton ? "on" : ""} onClick={() => setSkeleton(!skeleton)}>골격</button><button className={!skin ? "on" : ""} onClick={() => setSkin(!skin)}>근육</button><button onClick={() => setRotation(-8)}>↺ 정면</button></div></div>
-        {viewMode === "real" ? <ActualAnatomyViewer phase={phase} load={load} lean={lean} depth={depth} selected={selected} onSelect={setSelected} /> : <BodyModel phase={phase} depth={depth} lean={lean} load={load} selected={selected} onSelect={setSelected} rotation={rotation} skin={skin} skeleton={skeleton}/>}
+        {viewMode === "real" ? <ActualAnatomyViewer phase={phase} load={load} lean={lean} depth={depth} selected={selected} activationOverride={onnxActivation} onSelect={setSelected} /> : <BodyModel phase={phase} depth={depth} lean={lean} load={load} selected={selected} onSelect={setSelected} rotation={rotation} skin={skin} skeleton={skeleton}/>}
         <div className="heat-legend"><span>근육 요구량</span><div className="heat-bar"/><small>낮음</small><small>높음</small></div>
-        <div className="viewer-hint">{viewMode === "real" ? "실제 해부학 레이어를 회전·확대·검색" : "드래그하여 회전 · 근육을 클릭하여 분석"}</div>
+        <div className="viewer-hint">{viewMode === "real" ? "근육 mesh 클릭 · 드래그 회전 · adaptive realtime render" : "드래그하여 회전 · 근육을 클릭하여 분석"}</div>
       </section>
 
       <aside className="insights panel">
@@ -432,7 +500,7 @@ export default function Home() {
         <div className="chart-head"><div><small>ACTIVATION OVER TIME</small><b>{activation}%</b></div><span>Peak {Math.min(99, activation + 7)}%</span></div>
         <TrendChart muscle={muscle} load={load} lean={lean} depth={depth} phase={phase}/>
         <div className="rank-head"><span>현재 근육 요구 순위</span><small>정규화 힘</small></div>
-        <div className="muscle-list">{list.map((m, i) => { const v = Math.round(activationAt(m, phase, load, lean, depth)); return <button key={m.id} className={selected === m.id ? "active" : ""} onClick={() => setSelected(m.id)}><i>{i+1}</i><span>{m.ko}<small>{m.en}</small></span><div className="mini-bar"><b style={{width: `${v}%`, background: m.tone}}/></div><em>{v}%</em></button>})}</div>
+        <div className="muscle-list">{list.map((m, i) => { const v = Math.round(activationFor(m)); return <button key={m.id} className={selected === m.id ? "active" : ""} onClick={() => setSelected(m.id)}><i>{i+1}</i><span>{m.ko}<small>{m.en}</small></span><div className="mini-bar"><b style={{width: `${v}%`, background: m.tone}}/></div><em>{v}%</em></button>})}</div>
         <button className={`compare-button ${compare ? "active" : ""}`} onClick={() => setCompare(!compare)}><span>⇄</span><div><b>{compare ? "비교 조건 B 적용됨" : "조건 A/B 비교하기"}</b><small>{compare ? "전경사 20° 기준 · 대퇴부 +12%" : "자세 변화가 부하를 옮기는 방식 확인"}</small></div></button>
       </aside>
     </section>
