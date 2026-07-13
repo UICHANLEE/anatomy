@@ -12,7 +12,10 @@ type AnatomyPart = {
   region: string;
   description: string;
   color: string;
+  files: string[];
 };
+
+const modelBase = "/models/bodyparts3d";
 
 const anatomyParts: AnatomyPart[] = [
   {
@@ -21,8 +24,9 @@ const anatomyParts: AnatomyPart[] = [
     nameEn: "Pectoralis major",
     layer: "muscle",
     region: "가슴",
-    description: "팔을 몸 앞으로 모으고 안쪽으로 돌리는 큰 가슴 근육입니다. 밀기 동작과 어깨 전면 움직임에 관여합니다.",
-    color: "#d84d45",
+    description: "가슴 앞쪽의 큰 근육입니다. 팔을 몸 앞으로 모으고 안쪽으로 돌리는 동작에 관여합니다.",
+    color: "#d85048",
+    files: ["FJ1447.obj", "FJ1447M.obj", "FJ1464.obj", "FJ1464M.obj", "FJ1446.obj", "FJ1446M.obj"],
   },
   {
     id: "deltoid",
@@ -30,8 +34,9 @@ const anatomyParts: AnatomyPart[] = [
     nameEn: "Deltoid",
     layer: "muscle",
     region: "어깨",
-    description: "어깨를 감싸는 근육으로 팔을 들어 올리고 앞뒤로 움직이게 합니다.",
-    color: "#f06b4f",
+    description: "어깨를 덮는 근육입니다. 팔을 들어 올리고 앞, 옆, 뒤로 움직이는 데 중요한 역할을 합니다.",
+    color: "#ef6a50",
+    files: ["FJ1468.obj", "FJ1468M.obj", "FJ1467.obj", "FJ1467M.obj", "FJ1513.obj", "FJ1513M.obj"],
   },
   {
     id: "biceps-brachii",
@@ -39,17 +44,9 @@ const anatomyParts: AnatomyPart[] = [
     nameEn: "Biceps brachii",
     layer: "muscle",
     region: "상완 전면",
-    description: "팔꿈치를 굽히고 손바닥을 위로 돌리는 데 중요한 위팔 앞쪽 근육입니다.",
+    description: "위팔 앞쪽 근육입니다. 팔꿈치를 굽히고 아래팔을 바깥쪽으로 돌리는 데 관여합니다.",
     color: "#f08a5d",
-  },
-  {
-    id: "rectus-abdominis",
-    nameKo: "복직근",
-    nameEn: "Rectus abdominis",
-    layer: "muscle",
-    region: "복부",
-    description: "몸통을 굽히고 복압을 유지하는 복부 중앙 근육입니다.",
-    color: "#d94c5c",
+    files: ["FJ1512.obj", "FJ1512M.obj", "FJ1478.obj", "FJ1478M.obj"],
   },
   {
     id: "quadriceps",
@@ -57,44 +54,39 @@ const anatomyParts: AnatomyPart[] = [
     nameEn: "Quadriceps femoris",
     layer: "muscle",
     region: "허벅지 전면",
-    description: "무릎을 펴는 대표적인 허벅지 앞쪽 근육군입니다. 걷기, 계단 오르기, 앉았다 일어서기에 중요합니다.",
+    description: "허벅지 앞쪽의 큰 근육군입니다. 무릎을 펴는 동작과 서기, 걷기, 계단 오르기에 중요합니다.",
     color: "#e45a4f",
+    files: ["FJ1442.obj", "FJ1442M.obj", "FJ1443.obj", "FJ1443M.obj", "FJ1441.obj", "FJ1441M.obj"],
   },
   {
     id: "gastrocnemius",
     nameKo: "비복근",
     nameEn: "Gastrocnemius",
     layer: "muscle",
-    region: "종아리",
-    description: "발끝으로 밀어내는 동작과 무릎 굽힘에 관여하는 종아리 뒤쪽 근육입니다.",
+    region: "종아리 후면",
+    description: "종아리 뒤쪽의 표층 근육입니다. 발끝으로 밀어내는 동작과 걷기, 달리기에 관여합니다.",
     color: "#c94468",
+    files: ["FJ1397.obj", "FJ1397M.obj", "FJ1394.obj", "FJ1394M.obj"],
   },
   {
-    id: "patellar-ligament",
-    nameKo: "슬개인대",
-    nameEn: "Patellar ligament",
-    layer: "ligament",
-    region: "무릎 전면",
-    description: "슬개골과 정강뼈를 이어 대퇴사두근의 힘을 무릎 폄 동작으로 전달하는 강한 인대입니다.",
-    color: "#f2e3b1",
-  },
-  {
-    id: "achilles-tendon",
-    nameKo: "아킬레스건",
-    nameEn: "Achilles tendon",
+    id: "calcaneal-tendon",
+    nameKo: "종골건 / 아킬레스건",
+    nameEn: "Calcaneal tendon",
     layer: "ligament",
     region: "발목 후면",
-    description: "종아리 근육과 발뒤꿈치뼈를 연결하는 두꺼운 힘줄입니다. 걷기와 점프에서 추진력을 전달합니다.",
+    description: "종아리 근육과 발뒤꿈치뼈를 연결하는 강한 힘줄입니다. 보행과 점프에서 힘을 전달합니다.",
     color: "#ead8a0",
+    files: ["FJ1405.obj", "FJ1405M.obj"],
   },
   {
-    id: "collateral-ligament",
-    nameKo: "무릎 측부인대",
-    nameEn: "Collateral ligament",
+    id: "long-plantar-ligament",
+    nameKo: "장족저인대",
+    nameEn: "Long plantar ligament",
     layer: "ligament",
-    region: "무릎 측면",
-    description: "무릎이 안쪽이나 바깥쪽으로 과도하게 흔들리지 않도록 잡아 주는 안정화 인대입니다.",
-    color: "#f4dca4",
+    region: "발바닥",
+    description: "발바닥 깊은 곳에서 발의 아치를 지지하는 인대입니다. 체중 부하 시 발 구조 안정에 관여합니다.",
+    color: "#f0dca6",
+    files: ["FJ1424.obj", "FJ1424M.obj"],
   },
   {
     id: "femur",
@@ -102,8 +94,9 @@ const anatomyParts: AnatomyPart[] = [
     nameEn: "Femur",
     layer: "bone",
     region: "허벅지",
-    description: "인체에서 가장 긴 뼈로, 엉덩관절과 무릎관절을 연결하며 체중을 지탱합니다.",
+    description: "인체에서 가장 긴 뼈입니다. 엉덩관절과 무릎관절을 연결하고 체중을 지탱합니다.",
     color: "#d7d2c0",
+    files: ["FJ3365.obj", "FJ3259.obj"],
   },
 ];
 
@@ -135,115 +128,81 @@ function AnatomyRenderer({
 
     async function boot() {
       const THREE = await import("three");
+      const { OBJLoader } = await import("three/examples/jsm/loaders/OBJLoader.js");
       if (disposed || !mountRef.current) return;
 
       const root = mountRef.current;
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color("#0b0d0e");
+      scene.background = new THREE.Color("#090b0c");
 
       const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-      camera.position.set(0, 1.45, 8.4);
+      camera.position.set(0, 1.3, 7.4);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
       root.appendChild(renderer.domElement);
 
-      scene.add(new THREE.HemisphereLight("#ffffff", "#18110f", 2.1));
-      const key = new THREE.DirectionalLight("#ffffff", 2.4);
-      key.position.set(3, 4.5, 4);
+      scene.add(new THREE.HemisphereLight("#ffffff", "#18110f", 2.2));
+      const key = new THREE.DirectionalLight("#ffffff", 2.7);
+      key.position.set(3, 5, 4);
       scene.add(key);
 
-      const body = new THREE.Group();
-      scene.add(body);
+      const modelRoot = new THREE.Group();
+      scene.add(modelRoot);
 
+      const loader = new OBJLoader();
       const pickables: InstanceType<typeof THREE.Mesh>[] = [];
       const meshes = new Map<string, InstanceType<typeof THREE.Mesh>[]>();
       const materials = new Map<string, InstanceType<typeof THREE.MeshStandardMaterial>>();
 
-      const boneMaterial = new THREE.MeshStandardMaterial({ color: "#d7d2c0", roughness: 0.58 });
-
-      const capsule = (partId: string | null, radius: number, length: number, material: InstanceType<typeof THREE.Material>) => {
-        const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 10, 18), material);
-        if (partId) {
-          mesh.userData.partId = partId;
-          pickables.push(mesh);
-          meshes.set(partId, [...(meshes.get(partId) || []), mesh]);
-        }
-        return mesh;
-      };
-
-      const ellipsoid = (partId: string, color: string, scale: [number, number, number], position: [number, number, number], rotation: [number, number, number] = [0, 0, 0]) => {
-        let material = materials.get(partId);
+      function materialFor(part: AnatomyPart) {
+        let material = materials.get(part.id);
         if (!material) {
           material = new THREE.MeshStandardMaterial({
-            color,
-            roughness: 0.5,
+            color: part.color,
+            emissive: part.color,
+            emissiveIntensity: 0.08,
+            roughness: part.layer === "bone" ? 0.62 : 0.48,
             metalness: 0.02,
-            emissive: color,
-            emissiveIntensity: 0.04,
+            transparent: part.layer !== "bone",
+            opacity: part.layer === "bone" ? 0.92 : 0.88,
           });
-          materials.set(partId, material);
+          materials.set(part.id, material);
         }
-        const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), material);
-        mesh.scale.set(...scale);
-        mesh.position.set(...position);
-        mesh.rotation.set(...rotation);
-        mesh.userData.partId = partId;
-        pickables.push(mesh);
-        meshes.set(partId, [...(meshes.get(partId) || []), mesh]);
-        return mesh;
-      };
+        return material;
+      }
 
-      const lineTendon = (partId: string, position: [number, number, number], rotation: [number, number, number], scale: [number, number, number]) => {
-        const part = anatomyParts.find((item) => item.id === partId);
-        const material = new THREE.MeshStandardMaterial({
-          color: part?.color || "#ead8a0",
-          roughness: 0.5,
-          emissive: part?.color || "#ead8a0",
-          emissiveIntensity: 0.1,
-        });
-        const mesh = capsule(partId, 0.035, 0.5, material);
-        mesh.position.set(...position);
-        mesh.rotation.set(...rotation);
-        mesh.scale.set(...scale);
-        return mesh;
-      };
+      async function loadPart(part: AnatomyPart) {
+        const material = materialFor(part);
+        await Promise.all(part.files.map(async (file) => {
+          const object = await loader.loadAsync(`${modelBase}/${file}`);
+          object.traverse((child) => {
+            const mesh = child as InstanceType<typeof THREE.Mesh>;
+            if (!mesh.isMesh) return;
+            mesh.material = material;
+            mesh.userData.partId = part.id;
+            mesh.geometry.computeVertexNormals();
+            pickables.push(mesh);
+            meshes.set(part.id, [...(meshes.get(part.id) || []), mesh]);
+          });
+          object.rotation.x = -Math.PI / 2;
+          object.scale.setScalar(0.012);
+          modelRoot.add(object);
+        }));
+      }
 
-      const skeleton = new THREE.Group();
-      skeleton.add(capsule("femur", 0.08, 1.35, boneMaterial));
-      skeleton.children[0].position.set(-0.28, -1.35, 0);
-      skeleton.add(capsule("femur", 0.08, 1.35, boneMaterial));
-      skeleton.children[1].position.set(0.28, -1.35, 0);
-      const spine = capsule(null, 0.055, 1.8, boneMaterial);
-      spine.position.set(0, 0.35, -0.12);
-      const pelvis = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.06, 10, 32), boneMaterial);
-      pelvis.position.set(0, -0.55, -0.05);
-      pelvis.rotation.x = Math.PI / 2;
-      skeleton.add(pelvis);
-      body.add(skeleton);
+      await Promise.all(anatomyParts.map(loadPart));
+      if (disposed) return;
 
-      body.add(ellipsoid("pectoralis-major", "#d84d45", [0.38, 0.2, 0.1], [-0.23, 0.7, 0.16], [0, 0.1, -0.1]));
-      body.add(ellipsoid("pectoralis-major", "#d84d45", [0.38, 0.2, 0.1], [0.23, 0.7, 0.16], [0, -0.1, 0.1]));
-      body.add(ellipsoid("deltoid", "#f06b4f", [0.18, 0.25, 0.16], [-0.66, 0.63, 0.05], [0, 0, -0.25]));
-      body.add(ellipsoid("deltoid", "#f06b4f", [0.18, 0.25, 0.16], [0.66, 0.63, 0.05], [0, 0, 0.25]));
-      body.add(ellipsoid("biceps-brachii", "#f08a5d", [0.11, 0.42, 0.1], [-0.88, 0.15, 0.13], [0.12, 0, -0.1]));
-      body.add(ellipsoid("biceps-brachii", "#f08a5d", [0.11, 0.42, 0.1], [0.88, 0.15, 0.13], [0.12, 0, 0.1]));
-      body.add(ellipsoid("rectus-abdominis", "#d94c5c", [0.26, 0.58, 0.09], [0, 0.05, 0.18]));
-      body.add(ellipsoid("quadriceps", "#e45a4f", [0.18, 0.62, 0.13], [-0.27, -1.25, 0.15], [0.08, 0, 0.02]));
-      body.add(ellipsoid("quadriceps", "#e45a4f", [0.18, 0.62, 0.13], [0.27, -1.25, 0.15], [0.08, 0, -0.02]));
-      body.add(ellipsoid("gastrocnemius", "#c94468", [0.14, 0.48, 0.12], [-0.24, -2.55, -0.14], [-0.08, 0, 0.04]));
-      body.add(ellipsoid("gastrocnemius", "#c94468", [0.14, 0.48, 0.12], [0.24, -2.55, -0.14], [-0.08, 0, -0.04]));
-
-      body.add(lineTendon("patellar-ligament", [-0.27, -1.9, 0.22], [0, 0, 0], [0.8, 0.55, 0.8]));
-      body.add(lineTendon("patellar-ligament", [0.27, -1.9, 0.22], [0, 0, 0], [0.8, 0.55, 0.8]));
-      body.add(lineTendon("collateral-ligament", [-0.43, -1.78, 0.02], [0.2, 0, 0.15], [0.75, 0.45, 0.75]));
-      body.add(lineTendon("collateral-ligament", [0.43, -1.78, 0.02], [0.2, 0, -0.15], [0.75, 0.45, 0.75]));
-      body.add(lineTendon("achilles-tendon", [-0.25, -3.05, -0.22], [0.12, 0, 0.02], [0.85, 0.78, 0.85]));
-      body.add(lineTendon("achilles-tendon", [0.25, -3.05, -0.22], [0.12, 0, -0.02], [0.85, 0.78, 0.85]));
+      const box = new THREE.Box3().setFromObject(modelRoot);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      modelRoot.position.sub(center);
+      modelRoot.position.y -= 0.25;
 
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
-      let rotationY = -0.15;
+      let rotationY = -0.08;
       let dragging = false;
       let lastX = 0;
 
@@ -289,19 +248,20 @@ function AnatomyRenderer({
       let frame = 0;
       function render() {
         const { selectedId, visibleLayers } = stateRef.current;
-        body.rotation.y = rotationY;
+        modelRoot.rotation.y = rotationY;
 
         anatomyParts.forEach((part) => {
-          const partMeshes = meshes.get(part.id) || [];
           const visible = visibleLayers[part.layer];
+          const partMeshes = meshes.get(part.id) || [];
+          const material = materials.get(part.id);
+          if (material) {
+            material.emissiveIntensity = visible && part.id === selectedId ? 0.78 : 0.08;
+            material.opacity = part.id === selectedId ? 1 : part.layer === "bone" ? 0.78 : 0.72;
+          }
           partMeshes.forEach((mesh) => {
             mesh.visible = visible;
-            const material = mesh.material as InstanceType<typeof THREE.MeshStandardMaterial>;
-            material.emissiveIntensity = visible && part.id === selectedId ? 0.7 : 0.06;
-            mesh.scale.multiplyScalar(1);
           });
         });
-        skeleton.visible = visibleLayers.bone;
 
         renderer.render(scene, camera);
         frame = requestAnimationFrame(render);
@@ -318,10 +278,8 @@ function AnatomyRenderer({
         scene.traverse((object) => {
           const mesh = object as InstanceType<typeof THREE.Mesh>;
           mesh.geometry?.dispose?.();
-          const material = mesh.material;
-          if (Array.isArray(material)) material.forEach((item) => item.dispose());
-          else material?.dispose?.();
         });
+        materials.forEach((material) => material.dispose());
         renderer.domElement.remove();
       };
     }
@@ -333,7 +291,7 @@ function AnatomyRenderer({
     };
   }, []);
 
-  return <div ref={mountRef} className="anatomy-canvas" aria-label="3D 인체 해부도" />;
+  return <div ref={mountRef} className="anatomy-canvas" aria-label="BodyParts3D 실제 인체 해부 모델" />;
 }
 
 export default function Home() {
@@ -356,14 +314,14 @@ export default function Home() {
         <div className="brand">
           <span className="brand-mark">A</span>
           <div>
-            <strong>ANATOMY VIEWER</strong>
-            <small>근육 · 인대 · 골격</small>
+            <strong>ANATOMY MODEL</strong>
+            <small>BodyParts3D 실제 OBJ</small>
           </div>
         </div>
 
         <section className="panel">
-          <h1>인체 해부도</h1>
-          <p>부위를 클릭하면 이름과 간단한 설명을 확인할 수 있습니다.</p>
+          <h1>실제 인체 해부 모델</h1>
+          <p>BodyParts3D의 공개 polygon 데이터를 로드합니다. 근육과 인대/힘줄을 클릭하면 이름과 설명을 확인할 수 있습니다.</p>
           <div className="layer-toggles" aria-label="해부 레이어">
             {(["muscle", "ligament", "bone"] as AnatomyLayer[]).map((layer) => (
               <button key={layer} className={visibleLayers[layer] ? "active" : ""} onClick={() => toggleLayer(layer)}>
@@ -389,8 +347,8 @@ export default function Home() {
 
       <section className="viewer">
         <div className="viewer-top">
-          <span>3D ANATOMY</span>
-          <b>드래그 회전 · 부위 클릭</b>
+          <span>BODYParts3D ANATOMY</span>
+          <b>드래그 회전 · 실제 OBJ 부위 클릭</b>
         </div>
         <AnatomyRenderer selectedId={selectedId} visibleLayers={visibleLayers} onSelect={setSelectedId} />
       </section>
@@ -409,9 +367,13 @@ export default function Home() {
               <dt>설명</dt>
               <dd>{selected.description}</dd>
             </div>
+            <div>
+              <dt>모델 출처</dt>
+              <dd>BodyParts3D polygon data, DBCLS. CC BY-SA 2.1 JP.</dd>
+            </div>
           </dl>
         </div>
-        <p className="notice">교육용 해부도입니다. 실제 진단이나 치료 판단에는 사용할 수 없습니다.</p>
+        <p className="notice">교육용 해부 모델입니다. 의료 진단 또는 치료 판단에 사용할 수 없습니다.</p>
       </aside>
     </main>
   );
